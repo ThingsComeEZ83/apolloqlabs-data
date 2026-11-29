@@ -1,0 +1,36 @@
+# Publishes the latest chart-data bundle (attached to the "data-latest" release) to GitHub Pages.
+# Started each weekday evening after the data refresh uploads a new bundle; can also be run by hand.
+name: Publish chart data
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the latest data bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p site
+          cp index.html site/
+          touch site/.nojekyll
+          gh release download data-latest -R "${{ github.repository }}" -p 'u.tar.gz' -D .
+          tar -xzf u.tar.gz -C site
+          test -s site/u/index.json
+          du -sh site
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - id: deploy
+        uses: actions/deploy-pages@v4
